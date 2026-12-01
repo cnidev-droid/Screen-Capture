@@ -25,6 +25,7 @@
         <TextBox x:Name="TxtBoRGB" HorizontalAlignment="Left" Height="23" Margin="356,68,0,0" TextWrapping="Wrap" Text="" VerticalAlignment="Top" Width="142"/>
         <CheckBox x:Name="ChkBoxLock" Content="_lock" HorizontalAlignment="Left" Margin="511,70,0,0" VerticalAlignment="Top" Checked="ChkBoxLock_Checked" Unchecked="ChkBoxLock_Unchecked"/>
         <CheckBox x:Name="ChkBoxMouse" Content="include mouse" HorizontalAlignment="Left" Margin="482,43,0,0" VerticalAlignment="Top" Checked="ChkBoxMouse_Checked" Unchecked="ChkBoxMouse_Unchecked"/>
+        <TextBlock HorizontalAlignment="Left" Margin="10,31,0,0" TextWrapping="Wrap" Text="Hot key command Ctrl + Alt + F12 Full screen copy" VerticalAlignment="Top"/>
 
     </Grid>
 </Window>

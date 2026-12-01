@@ -5,6 +5,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
@@ -33,6 +34,8 @@ using System.Windows.Threading;
     </windowsSettings>
   </application>
   */
+
+//Ctrl + Alt + F12 tar en skärmkopia.
 
 namespace ScreenCapture3
 {
@@ -88,9 +91,39 @@ namespace ScreenCapture3
         DispatcherTimer timerTakeCap = new DispatcherTimer();
 
 
+        //For Hot key
+        private const int HOTKEY_ID = 9000;
+        private const int WM_HOTKEY = 0x0312;
+
+        private const uint MOD_ALT = 0x0001;
+        private const uint MOD_CONTROL = 0x0002;
+        private const uint MOD_NOREPEAT = 0x4000;
+
+        private const uint VK_F12 = 0x7B;
+
+        [DllImport("user32.dll")]
+        private static extern bool RegisterHotKey(
+            IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+        [DllImport("user32.dll")]
+        private static extern bool UnregisterHotKey(
+            IntPtr hWnd, int id);
+
+        private HwndSource source;
+        private IntPtr hwnd;
+
+
+
         public MainWindow()
         {
             InitializeComponent();
+
+            //Register Hot key
+            SourceInitialized += (s, e) =>
+            {
+                RegisterGlobalHotKey();
+            };
+
             //alvays  use decimal .
             System.Globalization.CultureInfo customCulture = (System.Globalization.CultureInfo)System.Threading.Thread.CurrentThread.CurrentCulture.Clone();
             customCulture.NumberFormat.NumberDecimalSeparator = ".";
@@ -126,6 +159,46 @@ namespace ScreenCapture3
                 timerTakeCap.Stop();
             }
         }
+
+        //*********************************
+        //For Hot key
+        //*********************************
+        private void RegisterGlobalHotKey()
+        {
+            hwnd = new WindowInteropHelper(this).Handle;
+
+            source = HwndSource.FromHwnd(hwnd);
+            source.AddHook(HwndHook);
+
+            bool registered = RegisterHotKey(
+                hwnd,
+                HOTKEY_ID,
+                MOD_CONTROL | MOD_ALT | MOD_NOREPEAT,
+                VK_F12);
+
+            if (!registered)
+                MessageBox.Show("Could not register global hotkey.");
+        }
+
+        private IntPtr HwndHook(
+            IntPtr hwnd,
+            int msg,
+            IntPtr wParam,
+            IntPtr lParam,
+            ref bool handled)
+        {
+            if (msg == WM_HOTKEY &&
+                wParam.ToInt32() == HOTKEY_ID)
+            {
+                handled = true;
+
+                // Take screenshot
+                TakeFullScreenCapture();
+            }
+
+            return IntPtr.Zero;
+        }
+
 
         //*********************************
         //Get mouse pos
@@ -328,17 +401,48 @@ namespace ScreenCapture3
 
         }
 
+        private void TakeFullScreenCapture()
+        {
+            takeCap(withMousePointer, true);
+        }
+
+        //Ctrl + Alt + F12 tar en skärmkopia.
         //*********************************
         //Methode for taking cap
         //*********************************
-        int takeCap(bool CaptureMouse)
+        int takeCap(bool CaptureMouse, bool FullScreen = false)
         {
-            Bitmap bitmap = new Bitmap((int)(capWidth * scalingFactor), (int)(capHeight * scalingFactor));
+            int sourceX, sourceY;
+            int width, height;
+
+            if (FullScreen)
+            {
+                sourceX = (int)Math.Round(
+                    SystemParameters.VirtualScreenLeft * scalingFactor);
+
+                sourceY = (int)Math.Round(
+                    SystemParameters.VirtualScreenTop * scalingFactor);
+
+                width = (int)Math.Round(
+                    SystemParameters.VirtualScreenWidth * scalingFactor);
+
+                height = (int)Math.Round(
+                    SystemParameters.VirtualScreenHeight * scalingFactor);
+            }
+            else
+            {
+                sourceX = (int)(capLeft * scalingFactor);
+                sourceY = (int)(capTop * scalingFactor);
+                width = (int)(capWidth * scalingFactor);
+                height = (int)(capHeight * scalingFactor);
+            }
+
+            Bitmap bitmap = new Bitmap(width, height);
             using (Graphics g = Graphics.FromImage(bitmap))
             {
                 try
                 {
-                    g.CopyFromScreen((int)(capLeft * scalingFactor), (int)(capTop * scalingFactor), 0, 0, bitmap.Size);
+                    g.CopyFromScreen(sourceX, sourceY, 0, 0, bitmap.Size);
 
                     if (CaptureMouse)
                     {
@@ -349,8 +453,10 @@ namespace ScreenCapture3
                         {
                             if (pci.flags == CURSOR_SHOWING)
                             {
-                                int left = pci.ptScreenPos.x - (int)capLeft;
-                                int top = pci.ptScreenPos.y - (int)capTop;
+                                //int left = pci.ptScreenPos.x - (int)capLeft;
+                                //int top = pci.ptScreenPos.y - (int)capTop;
+                                int left = pci.ptScreenPos.x - sourceX;
+                                int top = pci.ptScreenPos.y - sourceY;
                                 DrawIcon(g.GetHdc(), left, top, pci.hCursor);
                                 g.ReleaseHdc();
                             }
@@ -449,5 +555,17 @@ namespace ScreenCapture3
             return null;
         }
 
+
+        protected override void OnClosed(EventArgs e)
+        {
+            //Avregistrera Hot key
+            if (hwnd != IntPtr.Zero)
+                UnregisterHotKey(hwnd, HOTKEY_ID);
+
+            if (source != null)
+                source.RemoveHook(HwndHook);
+
+            base.OnClosed(e);
+        }
     }
 }
