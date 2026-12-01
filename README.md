@@ -80,3 +80,5 @@ Building the project
 4. Run the application.
 License
 This project is licensed under the MIT License. See the LICENSE file for details.
+
+20261201 Added Hot key Ctrl + Alt + F12 for full area capture.
